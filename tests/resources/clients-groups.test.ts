@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { XuiClient } from "../src";
+import { XuiClient } from "../../src";
 
 function mockClient(handler: (url: string, init?: RequestInit) => Response = () => ok({})) {
   const calls: Array<{ url: string; method: string; headers: Headers; body: unknown }> = [];

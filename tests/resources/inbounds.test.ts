@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { XuiClient } from "../src";
+import { InboundsResource, XuiClient } from "../../src";
+import { FakeTransport } from "../fakes/fake-transport";
 
 function mockClient(handler: (url: string, init?: RequestInit) => Response) {
   const calls: Array<{ url: string; method: string; headers: Headers; body: unknown }> = [];
@@ -90,5 +91,18 @@ describe("InboundsResource", () => {
 
     expect(calls[4]?.url).toBe("https://panel.test/panel/api/inbounds/3/fallbacks");
     expect(JSON.parse(String(calls[4]?.body))).toEqual({ fallbacks: [{ dest: "8080", xver: 1 }] });
+  });
+
+  it("works directly against FakeTransport without fetch mocking", async () => {
+    const fake = new FakeTransport(() => ({
+      status: 200,
+      headers: new Headers(),
+      data: [{ id: 42, remark: "fake" }],
+    }));
+    const inbounds = new InboundsResource(fake);
+
+    const list = await inbounds.list();
+    expect(list).toEqual([{ id: 42, remark: "fake" }]);
+    expect(fake.calls).toEqual([{ path: "/panel/api/inbounds/list" }]);
   });
 });

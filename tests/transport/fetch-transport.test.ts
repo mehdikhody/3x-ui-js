@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { XuiApiError, XuiAuthError, XuiClient, XuiHttpError } from "../src";
+import {
+  FetchTransport,
+  NoAuthStrategy,
+  XuiApiError,
+  XuiAuthError,
+  XuiClient,
+  type TransportMiddleware,
+} from "../../src";
 
 interface CapturedCall {
   url: string;
@@ -47,7 +54,7 @@ function createMockFetch(handler: (call: CapturedCall, index: number) => Respons
   return { fetchMock, calls };
 }
 
-describe("HttpClient transport & auth", () => {
+describe("FetchTransport & auth strategies", () => {
   it("preserves webBasePath on baseUrl when joining paths", async () => {
     const { fetchMock, calls } = createMockFetch(() =>
       jsonResponse({ success: true, msg: "", obj: [] }),
@@ -301,5 +308,65 @@ describe("HttpClient transport & auth", () => {
     });
 
     await expect(client.inbounds.list()).rejects.toBeInstanceOf(XuiAuthError);
+  });
+
+  it("enforces NoAuthStrategy for auto requests while allowing auth: 'none'", async () => {
+    const { fetchMock, calls } = createMockFetch(() =>
+      jsonResponse({ success: true, msg: "", obj: ["ok"] }),
+    );
+    const transport = new FetchTransport({
+      baseUrl: "https://panel.test",
+      auth: new NoAuthStrategy(),
+      fetch: fetchMock,
+    });
+
+    await expect(transport.request({ path: "/panel/api/inbounds/list" })).rejects.toBeInstanceOf(
+      XuiAuthError,
+    );
+    await expect(
+      transport.request({ path: "/sponsors", auth: "none" }),
+    ).resolves.toEqual(["ok"]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://panel.test/sponsors");
+  });
+
+  it("runs middleware in Chain of Responsibility order with header injection and response inspection", async () => {
+    const trace: string[] = [];
+    const { fetchMock, calls } = createMockFetch(() =>
+      jsonResponse({ success: true, msg: "", obj: { ok: true } }, { headers: { "x-server": "3x" } }),
+    );
+
+    const mw1: TransportMiddleware = async (options, next) => {
+      trace.push("mw1:before");
+      const res = await next({
+        ...options,
+        headers: { ...options.headers, "x-mw-1": "one" },
+      });
+      trace.push(`mw1:after:${res.headers.get("x-server")}`);
+      return res;
+    };
+
+    const mw2: TransportMiddleware = async (options, next) => {
+      trace.push("mw2:before");
+      const res = await next({
+        ...options,
+        headers: { ...options.headers, "x-mw-2": "two" },
+      });
+      trace.push(`mw2:after:${res.status}`);
+      return res;
+    };
+
+    const client = new XuiClient({
+      baseUrl: "https://panel.test",
+      token: "tok",
+      fetch: fetchMock,
+      middleware: [mw1, mw2],
+    });
+
+    await client.get("/panel/api/inbounds/list");
+
+    expect(trace).toEqual(["mw1:before", "mw2:before", "mw2:after:200", "mw1:after:3x"]);
+    expect(calls[0]?.headers.get("x-mw-1")).toBe("one");
+    expect(calls[0]?.headers.get("x-mw-2")).toBe("two");
   });
 });

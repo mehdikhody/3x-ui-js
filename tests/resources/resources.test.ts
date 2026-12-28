@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { XuiApiError, XuiClient, parseSubscriptionUserInfo } from "../src";
+import {
+  AuthResource,
+  XuiApiError,
+  XuiAuthError,
+  XuiClient,
+  parseSubscriptionUserInfo,
+} from "../../src";
+import { FakeSessionController, FakeTransport } from "../fakes/fake-transport";
 
 function mockClient(handler: (url: string, init?: RequestInit) => Response = () => ok({})) {
   const calls: Array<{ url: string; method: string; headers: Headers; body: unknown }> = [];
@@ -26,7 +33,35 @@ const ok = (obj: unknown) =>
     headers: { "content-type": "application/json" },
   });
 
-describe("Server, Hosts, Nodes, Settings, API Tokens, Xray, SubBalancers, RealityWatch, Backup, Subscriptions", () => {
+describe("Auth, Server, Hosts, Nodes, Settings, API Tokens, Xray, SubBalancers, RealityWatch, Backup, Subscriptions", () => {
+  it("delegates AuthResource session ops via FakeSessionController and handles missing session controller", async () => {
+    const transport = new FakeTransport(() => ({
+      status: 200,
+      headers: new Headers(),
+      data: "fallback-csrf",
+    }));
+    const session = new FakeSessionController();
+    const authWithSession = new AuthResource(transport, session);
+
+    await authWithSession.login({ username: "u", password: "p" });
+    expect(await authWithSession.getCsrfToken()).toBe("fake-csrf");
+    await authWithSession.logout();
+
+    expect(session.loginCalls).toEqual([{ username: "u", password: "p" }]);
+    expect(session.csrfCalls).toBe(1);
+    expect(session.clearCalls).toBe(1);
+    expect(transport.calls[0]).toEqual({
+      method: "POST",
+      path: "/logout",
+      auth: "csrf",
+      responseKind: "void",
+    });
+
+    const authWithoutSession = new AuthResource(transport);
+    await expect(authWithoutSession.login()).rejects.toBeInstanceOf(XuiAuthError);
+    expect(await authWithoutSession.getCsrfToken()).toBe("fallback-csrf");
+  });
+
   it("handles Server status, form logs, raw openapi, binary getDb, JSON error on getDb, and FormData importDb", async () => {
     let failDb = false;
     const { client, calls } = mockClient((url) => {
