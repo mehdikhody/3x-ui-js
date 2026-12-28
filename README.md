@@ -2,38 +2,13 @@
 
 Zero-dependency TypeScript SDK for the [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) v3 panel API (`v3.13.0`, OpenAPI 3.0.3). Node.js `>=20`, dual ESM + CJS, strict TypeScript.
 
-## Install & Setup
+## How to Setup
 
 ```bash
 npm install 3x-ui
 ```
 
-Pass your panel origin **including `webBasePath`** (without `/panel/api`). Scoped API tokens are recommended; session cookie + CSRF auth is also supported.
-
-```ts
-import { XuiClient } from "3x-ui";
-
-// API token (recommended)
-const client = new XuiClient({
-  baseUrl: "https://panel.example.com:2053/your-secret-path",
-  token: process.env.XUI_API_TOKEN!,
-});
-
-// Or session login (+ optional 2FA)
-// const client = new XuiClient({
-//   baseUrl: "https://panel.example.com:2053/your-secret-path",
-//   username: process.env.XUI_USERNAME!,
-//   password: process.env.XUI_PASSWORD!,
-//   twoFactorCode: "123456",
-// });
-
-const status = await client.server.status();
-console.log(status.panelVersion);
-```
-
-## Examples
-
-### Inbounds (Create / Update / Delete)
+Pass your panel origin **including `webBasePath`** (without `/panel/api`, e.g. `https://panel.example.com:2053/your-secret-path`). Scoped API tokens are recommended; session cookie + CSRF auth is also supported.
 
 ```ts
 import { XuiClient } from "3x-ui";
@@ -43,6 +18,20 @@ const client = new XuiClient({
   token: process.env.XUI_API_TOKEN!,
 });
 
+// Or session login (+ optional 2FA)
+// const client = new XuiClient({
+//   baseUrl: process.env.XUI_BASE_URL!,
+//   username: process.env.XUI_USERNAME!,
+//   password: process.env.XUI_PASSWORD!,
+//   twoFactorCode: "123456",
+// });
+```
+
+## Examples
+
+### Inbounds (Create / Update / Delete)
+
+```ts
 // Create (`settings` and `streamSettings` accept objects or JSON strings)
 const inbound = await client.inbounds.add({
   remark: "VLESS-443",
@@ -68,15 +57,8 @@ await client.inbounds.delete(inbound.id);
 > `totalGB` is stored in **bytes** (`GB * 1024 ** 3`), and `expiryTime` is Unix **milliseconds** (`0` = never).
 
 ```ts
-import { XuiClient } from "3x-ui";
-
 const GB = 1024 ** 3;
 const DAY_MS = 86_400_000;
-
-const client = new XuiClient({
-  baseUrl: process.env.XUI_BASE_URL!,
-  token: process.env.XUI_API_TOKEN!,
-});
 
 // Create and attach to inbound #1
 await client.clients.add({
@@ -103,13 +85,6 @@ await client.clients.delete("alice@example.com");
 ### Subscriptions (Create / Update / Delete & Fetch)
 
 ```ts
-import { XuiClient } from "3x-ui";
-
-const client = new XuiClient({
-  baseUrl: process.env.XUI_BASE_URL!,
-  token: process.env.XUI_API_TOKEN!,
-});
-
 // Subscription balancers (CRUD)
 const sub = await client.subBalancers.create({
   remark: "EU-Auto",
@@ -148,13 +123,6 @@ console.log(fetched.userInfo, fetched.content);
 ### Any Other Route (Typed OpenAPI)
 
 ```ts
-import { XuiClient } from "3x-ui";
-
-const client = new XuiClient({
-  baseUrl: process.env.XUI_BASE_URL!,
-  token: process.env.XUI_API_TOKEN!,
-});
-
 const inbounds = await client.api.get("/panel/api/inbounds/list");
 const logs = await client.api.post("/panel/api/server/logs/{count}", {
   params: { path: { count: 20 } },
