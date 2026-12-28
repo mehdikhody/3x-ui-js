@@ -82,42 +82,19 @@ await client.clients.update("alice@example.com", {
 await client.clients.delete("alice@example.com");
 ```
 
-### Subscriptions (Create / Update / Delete & Fetch)
+### Subscriptions
 
 ```ts
-// Subscription balancers (CRUD)
-const sub = await client.subBalancers.create({
-  remark: "EU-Auto",
-  strategy: "leastPing",
-  inboundIds: [1, 2],
-  enabled: true,
-});
-await client.subBalancers.update(sub.id, {
-  remark: "EU-Primary",
-  strategy: "roundRobin",
-  inboundIds: [1, 2],
-  enabled: true,
-});
-await client.subBalancers.delete(sub.id);
-
-// Outbound subscriptions (CRUD)
-const outSub = await client.xray.outboundSubs.create({
-  remark: "Upstream",
-  url: "https://example.com/sub",
-  enabled: true,
-});
-await client.xray.outboundSubs.update(Number(outSub.id), {
-  remark: "Upstream-v2",
-  url: "https://example.com/sub",
-  enabled: false,
-});
-await client.xray.outboundSubs.delete(Number(outSub.id));
-
 // Fetch a user's public subscription (usually on port 2096, no panel auth)
-const fetched = await client.subscriptions.fetchStandard("alice-sub", {
-  baseUrl: "https://sub.example.com:2096",
-});
-console.log(fetched.userInfo, fetched.content);
+const subOptions = { baseUrl: "https://sub.example.com:2096" };
+const standard = await client.subscriptions.fetchStandard("alice-sub", subOptions);
+const jsonSub = await client.subscriptions.fetchJson("alice-sub", subOptions);
+const clashSub = await client.subscriptions.fetchClash("alice-sub", subOptions);
+console.log(standard.userInfo, standard.content, jsonSub.content, clashSub.content);
+
+// Or list subscription links from the panel API
+const subLinks = await client.clients.subLinks("alice-sub");
+console.log(subLinks);
 ```
 
 ### Any Other Route (Typed OpenAPI)
