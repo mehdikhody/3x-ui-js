@@ -378,9 +378,54 @@ try {
 }
 ```
 
-### 8. Raw Request Escape Hatch
+### 8. Typed OpenAPI Client (`client.api`)
 
-For endpoints not yet wrapped by a resource class (such as WebSocket upgrades, MCP, or inbound-move routes), call `get`, `post`, `put`, `patch`, `delete`, or `request` directly while keeping auth, base path joining, and error handling:
+Every upstream route in `openapi/openapi.json` (253 paths / 271 operations) is available through `client.api` with path/query/body autocomplete and automatic `bodyEncoding`, `responseKind`, and `auth` metadata from `OPENAPI_ROUTE_META`:
+
+```ts
+// Typed envelope-unwrapped GET / POST
+const inbounds = await client.api.get("/panel/api/inbounds/list");
+const logs = await client.api.post("/panel/api/server/logs/{count}", {
+  params: { path: { count: 50 } },
+  body: { level: "warning" }, // automatically sent as form-urlencoded
+});
+
+// Binary download (pass explicit return type override when upstream declares an envelope)
+import type { BinaryDownload } from "3x-ui";
+const db = await client.api.get<BinaryDownload>("/panel/api/server/getDb");
+
+// Public HEAD check
+const head = await client.api.head("/{subPath}{subid}", {
+  baseUrl: "https://sub.example.com:2096",
+  params: { path: { subPath: "/sub/", subid: "client-sub-id" } },
+});
+console.log(head.status);
+```
+
+### 9. Middleware & Custom Transport
+
+Attach Chain-of-Responsibility middleware for logging, tracing, or custom headers, or swap the transport via the `HttpTransport` port for testing or custom stacks:
+
+```ts
+import { XuiClient, type TransportMiddleware } from "3x-ui";
+
+const logger: TransportMiddleware = async (options, next) => {
+  const start = Date.now();
+  const res = await next(options);
+  console.log(`${options.method ?? "GET"} ${options.path} -> ${res.status} (${Date.now() - start}ms)`);
+  return res;
+};
+
+const client = new XuiClient({
+  baseUrl: process.env.XUI_BASE_URL!,
+  token: process.env.XUI_API_TOKEN!,
+  middleware: [logger],
+});
+```
+
+### 10. Raw Request Escape Hatch
+
+For untyped or ad-hoc requests (including custom paths not in the vendored OpenAPI snapshot), call `get`, `post`, `put`, `patch`, `delete`, or `request` directly while keeping auth, base path joining, and error handling:
 
 ```ts
 // Envelope-unwrapped GET / POST
@@ -402,6 +447,7 @@ const openapi = await client.request<Record<string, unknown>>({
 
 | Property | Covers |
 | --- | --- |
+| `client.api` | Typed OpenAPI caller for all 253 paths / 271 operations (`get`, `post`, `put`, `patch`, `delete`, `head`, `request`, `requestRaw`) |
 | `client.auth` | `login`, `logout`, `getCsrfToken`, `isTwoFactorEnabled`, `getSponsors` |
 | `client.inbounds` | `list`, `listSlim`, `summary`, `options`, `catalog`, `get`, `info`, `clients`, `allLinks`, `mixedLinks`, `peerExport`, `amneziawgKernelReadiness`, `add`, `update`, `delete`, `bulkDelete`, `checkTag`, `setEnable`, `setSubSortIndex`, `resetTraffic`, `resetAllTraffics`, `deleteAllClients`, `import`, `getFallbacks`, `setFallbacks` |
 | `client.clients` | `list`, `listPaged`, `userSuggestions`, `get`, `getBySubId`, `getByTgId`, `add`, `update`, `delete`, `attach`, `detach`, `setExternalLinks`, `traffic`, `usageHistory`, `resetTraffic`, `resetAllTraffics`, `updateTraffic`, `getIps`, `clearIps`, `getHwids`, `clearHwids`, `deleteHwid`, `setHwidBlocked`, `onlines`, `lastOnline`, `activeInbounds`, `subLinks`, `lookupSubLinks`, `downloadSubscription`, `links`, `generateHappLink`, `renewalPreview`, `deleteDepleted`, `deleteOrphans`, `unattachedAudit`, `export`, `import`, bulk operations, and `wireguardDevices` |
@@ -417,9 +463,39 @@ const openapi = await client.request<Record<string, unknown>>({
 | `client.realityWatch` | `list`, `status`, `save`, `switchTarget`, `test` |
 | `client.subscriptions` | `fetchStandard`, `fetchJson`, `fetchClash`, `getHwidStatus`, plus exported `parseSubscriptionUserInfo` helper |
 
+## Architecture
+
+Dependencies flow strictly inward (enforced by `tests/architecture/dependency-rule.test.ts`):
+
+```text
+src/client.ts (Composition Root + Facade)
+  ├──▶ src/transport/*   ──▶ src/core/*     (FetchTransport, CookieJar, auth strategies, codecs, middleware)
+  └──▶ src/resources/*   ──▶ src/core/* + src/types/*  (14 domain resources; api.ts also uses src/generated/*)
+```
+
+- `openapi/` — vendored upstream `openapi.json` snapshot and `meta.json`
+- `scripts/sync-openapi.mjs` — zero-runtime-dep sync & codegen pipeline (`openapi-typescript` devDependency)
+- `src/core/` — errors, core request/response types, and ports (`HttpTransport`, `AuthStrategy`, `SessionController`, `TransportMiddleware`)
+- `src/generated/` — auto-generated `openapi.d.ts` (types only, 0 runtime bytes) and `routes.ts` (`OPENAPI_ROUTE_META`)
+- `src/transport/` — `FetchTransport`, `CookieJar`, `composeMiddleware`, `BearerAuthStrategy`, `SessionCsrfAuthStrategy`, `NoAuthStrategy`, and function-map codecs
+- `src/resources/` — ergonomic domain adapters + `OpenApiResource`
+
+## OpenAPI Sync Workflow
+
+When `MHSanaei/3x-ui` updates its panel API, sync the vendored spec and regenerate types:
+
+```bash
+npm run sync:api                 # Fetch from main -> openapi/ + src/generated/ + diff report
+npm run sync:api -- --ref v3.13.0 # Pin to a specific tag or commit
+npm run generate:api             # Regenerate from local openapi/openapi.json (offline)
+npm run check:api                # Verify generated files match openapi/openapi.json (CI check)
+npm run update:api               # sync:api + typecheck + build + test
+```
+
 ## Development
 
 ```bash
+npm run check:api
 npm run typecheck
 npm run build
 npm test
