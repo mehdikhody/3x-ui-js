@@ -1,0 +1,83 @@
+export type HostSecurity = "same" | "tls" | "none" | "reality";
+export type MihomoIpVersion = "dual" | "ipv4" | "ipv6" | "ipv4-prefer" | "ipv6-prefer";
+
+export interface Host {
+  id: number;
+  inboundId: number;
+  groupId: string;
+  remark: string;
+  address: string;
+  port: number;
+  path: string;
+  hostHeader: string;
+  sni: string;
+  snis?: string[];
+  sniSharedRandom: boolean;
+  keepSniBlank: boolean;
+  overrideSniFromAddress: boolean;
+  security: HostSecurity;
+  alpn: string[];
+  fingerprint: string;
+  allowInsecure: boolean;
+  cipherSuites: string;
+  echConfigList: string;
+  finalMask: string;
+  pinnedPeerCertSha256: string[];
+  verifyPeerCertByName: string;
+  vlessRoute: string;
+  muxParams: unknown;
+  sockoptParams: unknown;
+  mihomoIpVersion: MihomoIpVersion;
+  mihomoX25519: boolean;
+  excludeFromSubTypes: string[];
+  nodeGuids?: string[];
+  serverDescription: string;
+  shuffleHost: boolean;
+  randomCount: number;
+  isDisabled: boolean;
+  isHidden: boolean;
+  sortOrder: number;
+  tags: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface HostGroup {
+  groupId: string;
+  remark: string;
+  hosts: string[];
+  inboundIds: number[];
+  nodeGuids: string[];
+  port: number;
+  path: string;
+  hostHeader: string;
+  sni: string;
+  snis: string[];
+  sniSharedRandom: boolean;
+  keepSniBlank: boolean;
+  overrideSniFromAddress: boolean;
+  security: HostSecurity;
+  alpn: string[];
+  fingerprint: string;
+  allowInsecure: boolean;
+  cipherSuites: string;
+  echConfigList: string;
+  finalMask: string;
+  pinnedPeerCertSha256: string[];
+  verifyPeerCertByName: string;
+  vlessRoute: string;
+  muxParams: string;
+  sockoptParams: string;
+  mihomoIpVersion: MihomoIpVersion;
+  mihomoX25519: boolean;
+  excludeFromSubTypes: string[];
+  serverDescription: string;
+  shuffleHost: boolean;
+  randomCount: number;
+  isDisabled: boolean;
+  isHidden: boolean;
+  sortOrder: number;
+  tags: string[];
+}
+
+export type HostGroupInput = Partial<HostGroup>;
