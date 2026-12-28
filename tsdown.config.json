@@ -1,0 +1,9 @@
+{
+  "entry": ["src/index.ts"],
+  "format": ["esm", "cjs"],
+  "dts": true,
+  "clean": true,
+  "fixedExtension": false,
+  "target": "node20",
+  "outDir": "dist"
+}

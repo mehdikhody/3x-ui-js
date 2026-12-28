@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [20, 22, 24]
+        node-version: [22, 24]
 
     steps:
       - name: Checkout
@@ -52,3 +52,87 @@ jobs:
         run: |
           node -e "import('./dist/index.js').then(m => { if (typeof m.XuiClient !== 'function' || typeof m.FetchTransport !== 'function' || typeof m.OpenApiResource !== 'function') process.exit(1); console.log('ESM OK'); })"
           node -e "const m = require('./dist/index.cjs'); if (typeof m.XuiClient !== 'function' || typeof m.FetchTransport !== 'function' || typeof m.OpenApiResource !== 'function') process.exit(1); console.log('CJS OK');"
+
+      - name: Upload built dist bundle
+        if: matrix.node-version == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist
+          retention-days: 1
+
+  runtime-node20:
+    needs: [verify]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download built dist bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist
+
+      - name: Verify ESM and CJS runtime on Node 20 (zero node_modules)
+        run: |
+          node --input-type=module <<'EOF'
+          import assert from "node:assert/strict";
+          import { CookieJar, XuiClient } from "./dist/index.js";
+
+          const mockFetch = async () =>
+            new Response(JSON.stringify({ success: true, msg: "", obj: [{ id: 1 }] }), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            });
+
+          const client = new XuiClient({
+            baseUrl: "https://panel.test:2053/secret",
+            token: "tok",
+            timeoutMs: 2000,
+            fetch: mockFetch,
+          });
+
+          assert.deepEqual(await client.inbounds.list(), [{ id: 1 }]);
+          assert.deepEqual(await client.api.get("/panel/api/inbounds/list"), [{ id: 1 }]);
+
+          const jar = new CookieJar();
+          const headers = new Headers();
+          headers.append("set-cookie", "3x-ui=abc123; Path=/; HttpOnly");
+          jar.applySetCookies(headers);
+          assert.equal(jar.get("3x-ui"), "abc123");
+          assert.equal(jar.toHeader(), "3x-ui=abc123");
+          console.log("NODE20 ESM OK");
+          EOF
+
+          node <<'EOF'
+          const assert = require("node:assert/strict");
+          const { XuiClient } = require("./dist/index.cjs");
+
+          (async () => {
+            const mockFetch = async () =>
+              new Response(JSON.stringify({ success: true, msg: "", obj: [{ id: 1 }] }), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+              });
+
+            const client = new XuiClient({
+              baseUrl: "https://panel.test:2053/secret",
+              token: "tok",
+              timeoutMs: 2000,
+              fetch: mockFetch,
+            });
+
+            assert.deepEqual(await client.inbounds.list(), [{ id: 1 }]);
+            console.log("NODE20 CJS OK");
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
