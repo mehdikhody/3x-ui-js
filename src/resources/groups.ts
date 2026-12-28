@@ -1,4 +1,4 @@
-import type { HttpClient } from "../http";
+import type { HttpTransport } from "../core/ports";
 import type {
   ClientGroup,
   GroupBulkAddInput,
@@ -12,27 +12,27 @@ import type {
 export class GroupsResource {
   private readonly prefix = "/panel/api/clients/groups";
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly transport: HttpTransport) {}
 
   list(): Promise<ClientGroup[]> {
-    return this.http.request<ClientGroup[]>({ path: this.prefix });
+    return this.transport.request<ClientGroup[]>({ path: this.prefix });
   }
 
   clientPage(params: GroupClientPageParams): Promise<GroupClientPage> {
-    return this.http.request<GroupClientPage>({
+    return this.transport.request<GroupClientPage>({
       path: `${this.prefix}/clientPage`,
       query: { ...params },
     });
   }
 
   emails(name: string): Promise<string[]> {
-    return this.http.request<string[]>({
+    return this.transport.request<string[]>({
       path: `${this.prefix}/${encodeURIComponent(name)}/emails`,
     });
   }
 
   exportSubLinks(group: string): Promise<string> {
-    return this.http.request<string>({
+    return this.transport.request<string>({
       path: `${this.prefix}/subLinks/export`,
       query: { group },
       responseKind: "text",
@@ -40,7 +40,7 @@ export class GroupsResource {
   }
 
   create(input: GroupCreateInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/create`,
       body: input,
@@ -48,7 +48,7 @@ export class GroupsResource {
   }
 
   rename(input: GroupRenameInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/rename`,
       body: input,
@@ -56,7 +56,7 @@ export class GroupsResource {
   }
 
   delete(name: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/delete`,
       body: { name },
@@ -64,7 +64,7 @@ export class GroupsResource {
   }
 
   resetTraffic(name: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/resetTraffic`,
       body: { name },
@@ -72,7 +72,7 @@ export class GroupsResource {
   }
 
   setHosts(name: string, hostGroupIds: string[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/${encodeURIComponent(name)}/hosts`,
       body: { hostGroupIds },
@@ -80,7 +80,7 @@ export class GroupsResource {
   }
 
   bulkAdd(input: GroupBulkAddInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/bulkAdd`,
       body: input,
@@ -88,7 +88,7 @@ export class GroupsResource {
   }
 
   bulkRemove(input: GroupBulkRemoveInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/bulkRemove`,
       body: input,

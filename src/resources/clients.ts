@@ -1,4 +1,4 @@
-import type { HttpClient } from "../http";
+import type { HttpTransport } from "../core/ports";
 import type {
   AttachJobStatus,
   BulkAdjustInput,
@@ -47,36 +47,36 @@ export class ClientsResource {
     delete(email: string, deviceId: string): Promise<unknown>;
   };
 
-  constructor(private readonly http: HttpClient) {
+  constructor(private readonly transport: HttpTransport) {
     this.wireguardDevices = {
       list: (email) =>
-        this.http.request<WireguardDevice[]>({
+        this.transport.request<WireguardDevice[]>({
           path: `${this.prefix}/wireguardDevices`,
           query: { email },
         }),
       add: (email, name) =>
-        this.http.request<WireguardDevice>({
+        this.transport.request<WireguardDevice>({
           method: "POST",
           path: `${this.prefix}/wireguardDevices`,
           query: { email },
           body: { name },
         }),
       setLimit: (email, limit) =>
-        this.http.request({
+        this.transport.request({
           method: "PUT",
           path: `${this.prefix}/wireguardDevices/limit`,
           query: { email },
           body: { limit },
         }),
       update: (email, deviceId, patch) =>
-        this.http.request<WireguardDevice>({
+        this.transport.request<WireguardDevice>({
           method: "PATCH",
           path: `${this.prefix}/wireguardDevices/${encodeURIComponent(deviceId)}`,
           query: { email },
           body: patch,
         }),
       delete: (email, deviceId) =>
-        this.http.request({
+        this.transport.request({
           method: "DELETE",
           path: `${this.prefix}/wireguardDevices/${encodeURIComponent(deviceId)}`,
           query: { email },
@@ -85,18 +85,18 @@ export class ClientsResource {
   }
 
   list(): Promise<ClientRecord[]> {
-    return this.http.request<ClientRecord[]>({ path: `${this.prefix}/list` });
+    return this.transport.request<ClientRecord[]>({ path: `${this.prefix}/list` });
   }
 
   listPaged(params?: ClientListPagedParams): Promise<ClientPageResponse> {
-    return this.http.request<ClientPageResponse>({
+    return this.transport.request<ClientPageResponse>({
       path: `${this.prefix}/list/paged`,
       query: params ? { ...params } : undefined,
     });
   }
 
   userSuggestions(search?: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       path: `${this.prefix}/userSuggestions`,
       query: { search },
     });
@@ -104,26 +104,26 @@ export class ClientsResource {
 
   // Uses query parameter so emails containing dots or slashes route safely.
   get(email: string): Promise<ClientRecord> {
-    return this.http.request<ClientRecord>({
+    return this.transport.request<ClientRecord>({
       path: `${this.prefix}/get`,
       query: { email },
     });
   }
 
   getBySubId(subId: string): Promise<ClientRecord[]> {
-    return this.http.request<ClientRecord[]>({
+    return this.transport.request<ClientRecord[]>({
       path: `${this.prefix}/get/subId/${encodeURIComponent(subId)}`,
     });
   }
 
   getByTgId(tgId: number): Promise<ClientRecord[]> {
-    return this.http.request<ClientRecord[]>({
+    return this.transport.request<ClientRecord[]>({
       path: `${this.prefix}/get/tgId/${tgId}`,
     });
   }
 
   add(input: ClientCreateInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/add`,
       body: input,
@@ -135,7 +135,7 @@ export class ClientsResource {
     input: ClientUpdateInput,
     options?: { inboundIds?: number[] },
   ): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/update`,
       query: {
@@ -147,7 +147,7 @@ export class ClientsResource {
   }
 
   delete(email: string, options?: { keepTraffic?: boolean }): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/del`,
       query: {
@@ -158,7 +158,7 @@ export class ClientsResource {
   }
 
   attach(email: string, inboundIds: number[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/${encodeURIComponent(email)}/attach`,
       body: { inboundIds },
@@ -166,7 +166,7 @@ export class ClientsResource {
   }
 
   detach(email: string, inboundIds: number[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/${encodeURIComponent(email)}/detach`,
       body: { inboundIds },
@@ -174,7 +174,7 @@ export class ClientsResource {
   }
 
   setExternalLinks(email: string, externalLinks: ExternalLinkInput[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/${encodeURIComponent(email)}/externalLinks`,
       body: { externalLinks },
@@ -182,33 +182,33 @@ export class ClientsResource {
   }
 
   traffic(email: string): Promise<ClientTraffic> {
-    return this.http.request<ClientTraffic>({
+    return this.transport.request<ClientTraffic>({
       path: `${this.prefix}/traffic/${encodeURIComponent(email)}`,
     });
   }
 
   usageHistory(email: string): Promise<ClientUsageHistory> {
-    return this.http.request<ClientUsageHistory>({
+    return this.transport.request<ClientUsageHistory>({
       path: `${this.prefix}/usageHistory/${encodeURIComponent(email)}`,
     });
   }
 
   resetTraffic(email: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/resetTraffic/${encodeURIComponent(email)}`,
     });
   }
 
   resetAllTraffics(): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/resetAllTraffics`,
     });
   }
 
   updateTraffic(email: string, traffic: ClientTrafficUpdateInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/updateTraffic/${encodeURIComponent(email)}`,
       body: traffic,
@@ -216,42 +216,42 @@ export class ClientsResource {
   }
 
   getIps(email: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/ips/${encodeURIComponent(email)}`,
     });
   }
 
   clearIps(email: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/clearIps/${encodeURIComponent(email)}`,
     });
   }
 
   getHwids(email: string): Promise<HwidRecord[]> {
-    return this.http.request<HwidRecord[]>({
+    return this.transport.request<HwidRecord[]>({
       method: "POST",
       path: `${this.prefix}/hwids/${encodeURIComponent(email)}`,
     });
   }
 
   clearHwids(email: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "DELETE",
       path: `${this.prefix}/hwids/${encodeURIComponent(email)}`,
     });
   }
 
   deleteHwid(email: string, id: number): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "DELETE",
       path: `${this.prefix}/hwids/${encodeURIComponent(email)}/${id}`,
     });
   }
 
   setHwidBlocked(email: string, id: number, blocked: boolean): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/hwids/${encodeURIComponent(email)}/${id}/block`,
       body: { blocked },
@@ -259,34 +259,34 @@ export class ClientsResource {
   }
 
   onlines(): Promise<string[]> {
-    return this.http.request<string[]>({
+    return this.transport.request<string[]>({
       method: "POST",
       path: `${this.prefix}/onlines`,
     });
   }
 
   lastOnline(): Promise<Record<string, number>> {
-    return this.http.request<Record<string, number>>({
+    return this.transport.request<Record<string, number>>({
       method: "POST",
       path: `${this.prefix}/lastOnline`,
     });
   }
 
   activeInbounds(): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/activeInbounds`,
     });
   }
 
   subLinks(subId: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       path: `${this.prefix}/subLinks/${encodeURIComponent(subId)}`,
     });
   }
 
   lookupSubLinks(emails: string[]): Promise<ClientSubLinkIdentity[]> {
-    return this.http.request<ClientSubLinkIdentity[]>({
+    return this.transport.request<ClientSubLinkIdentity[]>({
       method: "POST",
       path: `${this.prefix}/subLinks/lookup`,
       body: { emails },
@@ -297,27 +297,27 @@ export class ClientsResource {
     subId: string,
     format?: SubscriptionDownloadFormat,
   ): Promise<SubscriptionPayload> {
-    return this.http.request<SubscriptionPayload>({
+    return this.transport.request<SubscriptionPayload>({
       path: `${this.prefix}/subscription/download/${encodeURIComponent(subId)}`,
       query: { format },
     });
   }
 
   links(email: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       path: `${this.prefix}/links/${encodeURIComponent(email)}`,
     });
   }
 
   generateHappLink(id: number): Promise<HappLinkResult> {
-    return this.http.request<HappLinkResult>({
+    return this.transport.request<HappLinkResult>({
       method: "POST",
       path: `${this.prefix}/happLink/${id}`,
     });
   }
 
   renewalPreview(input: ClientRenewalPreviewRequest): Promise<ClientRenewalPreview> {
-    return this.http.request<ClientRenewalPreview>({
+    return this.transport.request<ClientRenewalPreview>({
       method: "POST",
       path: `${this.prefix}/renewalPreview`,
       body: input,
@@ -325,32 +325,32 @@ export class ClientsResource {
   }
 
   deleteDepleted(): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/delDepleted`,
     });
   }
 
   deleteOrphans(): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/delOrphans`,
     });
   }
 
   unattachedAudit(params?: UnattachedAuditParams): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       path: `${this.prefix}/unattachedAudit`,
       query: params ? { ...params } : undefined,
     });
   }
 
   export(): Promise<unknown> {
-    return this.http.request({ path: `${this.prefix}/export` });
+    return this.transport.request({ path: `${this.prefix}/export` });
   }
 
   import(data: string | ClientCreateInput[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/import`,
       body: { data: typeof data === "string" ? data : JSON.stringify(data) },
@@ -358,7 +358,7 @@ export class ClientsResource {
   }
 
   bulkCreate(items: BulkCreateItem[]): Promise<BulkCreateResult> {
-    return this.http.request<BulkCreateResult>({
+    return this.transport.request<BulkCreateResult>({
       method: "POST",
       path: `${this.prefix}/bulkCreate`,
       body: items,
@@ -366,7 +366,7 @@ export class ClientsResource {
   }
 
   bulkAdjust(input: BulkAdjustInput): Promise<BulkAdjustResult> {
-    return this.http.request<BulkAdjustResult>({
+    return this.transport.request<BulkAdjustResult>({
       method: "POST",
       path: `${this.prefix}/bulkAdjust`,
       body: input,
@@ -374,7 +374,7 @@ export class ClientsResource {
   }
 
   bulkEnable(emails: string[]): Promise<BulkSetEnableResult> {
-    return this.http.request<BulkSetEnableResult>({
+    return this.transport.request<BulkSetEnableResult>({
       method: "POST",
       path: `${this.prefix}/bulkEnable`,
       body: { emails },
@@ -382,7 +382,7 @@ export class ClientsResource {
   }
 
   bulkDisable(emails: string[]): Promise<BulkSetEnableResult> {
-    return this.http.request<BulkSetEnableResult>({
+    return this.transport.request<BulkSetEnableResult>({
       method: "POST",
       path: `${this.prefix}/bulkDisable`,
       body: { emails },
@@ -390,7 +390,7 @@ export class ClientsResource {
   }
 
   bulkDelete(input: BulkDeleteInput): Promise<BulkDeleteResult> {
-    return this.http.request<BulkDeleteResult>({
+    return this.transport.request<BulkDeleteResult>({
       method: "POST",
       path: `${this.prefix}/bulkDel`,
       body: input,
@@ -398,7 +398,7 @@ export class ClientsResource {
   }
 
   bulkAttach(input: BulkAttachInput): Promise<BulkAttachResult> {
-    return this.http.request<BulkAttachResult>({
+    return this.transport.request<BulkAttachResult>({
       method: "POST",
       path: `${this.prefix}/bulkAttach`,
       body: input,
@@ -406,13 +406,13 @@ export class ClientsResource {
   }
 
   bulkAttachStatus(id: string): Promise<AttachJobStatus> {
-    return this.http.request<AttachJobStatus>({
+    return this.transport.request<AttachJobStatus>({
       path: `${this.prefix}/bulkAttach/${encodeURIComponent(id)}`,
     });
   }
 
   bulkDetach(input: BulkDetachInput): Promise<BulkDetachResult> {
-    return this.http.request<BulkDetachResult>({
+    return this.transport.request<BulkDetachResult>({
       method: "POST",
       path: `${this.prefix}/bulkDetach`,
       body: input,
@@ -420,13 +420,13 @@ export class ClientsResource {
   }
 
   bulkDetachStatus(id: string): Promise<DetachJobStatus> {
-    return this.http.request<DetachJobStatus>({
+    return this.transport.request<DetachJobStatus>({
       path: `${this.prefix}/bulkDetach/${encodeURIComponent(id)}`,
     });
   }
 
   bulkResetTraffic(emails: string[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/bulkResetTraffic`,
       body: { emails },

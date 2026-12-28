@@ -1,4 +1,4 @@
-import type { HttpClient } from "../http";
+import type { HttpTransport } from "../core/ports";
 import type { RemoteInboundOption } from "../types/inbounds";
 import type {
   NodeMutationRequest,
@@ -20,25 +20,25 @@ export class NodesResource {
     reloadClient(): Promise<unknown>;
   };
 
-  constructor(private readonly http: HttpClient) {
+  constructor(private readonly transport: HttpTransport) {
     this.mtls = {
       generateCa: () =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/mtls/ca`,
         }),
       getTrustCa: () =>
-        this.http.request({
+        this.transport.request({
           path: `${this.prefix}/mtls/trustCA`,
         }),
       setTrustCa: (payload) =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/mtls/trustCA`,
           body: payload,
         }),
       reloadClient: () =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/mtls/reloadClient`,
         }),
@@ -46,23 +46,23 @@ export class NodesResource {
   }
 
   list(): Promise<NodeView[]> {
-    return this.http.request<NodeView[]>({ path: `${this.prefix}/list` });
+    return this.transport.request<NodeView[]>({ path: `${this.prefix}/list` });
   }
 
   overview(): Promise<NodeOverview> {
-    return this.http.request<NodeOverview>({ path: `${this.prefix}/overview` });
+    return this.transport.request<NodeOverview>({ path: `${this.prefix}/overview` });
   }
 
   get(id: number): Promise<NodeView> {
-    return this.http.request<NodeView>({ path: `${this.prefix}/get/${id}` });
+    return this.transport.request<NodeView>({ path: `${this.prefix}/get/${id}` });
   }
 
   webCert(id: number): Promise<unknown> {
-    return this.http.request({ path: `${this.prefix}/webCert/${id}` });
+    return this.transport.request({ path: `${this.prefix}/webCert/${id}` });
   }
 
   add(input: NodeMutationRequest): Promise<NodeView> {
-    return this.http.request<NodeView>({
+    return this.transport.request<NodeView>({
       method: "POST",
       path: `${this.prefix}/add`,
       body: input,
@@ -70,7 +70,7 @@ export class NodesResource {
   }
 
   update(id: number, input: NodeMutationRequest): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/update/${id}`,
       body: input,
@@ -78,14 +78,14 @@ export class NodesResource {
   }
 
   delete(id: number): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/del/${id}`,
     });
   }
 
   setEnable(id: number, enable: boolean): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/setEnable/${id}`,
       body: { enable },
@@ -93,7 +93,7 @@ export class NodesResource {
   }
 
   test(input: NodeMutationRequest): Promise<ProbeResultUI> {
-    return this.http.request<ProbeResultUI>({
+    return this.transport.request<ProbeResultUI>({
       method: "POST",
       path: `${this.prefix}/test`,
       body: input,
@@ -101,7 +101,7 @@ export class NodesResource {
   }
 
   certFingerprint(input: NodeMutationRequest): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/certFingerprint`,
       body: input,
@@ -109,7 +109,7 @@ export class NodesResource {
   }
 
   remoteInbounds(input: NodeMutationRequest): Promise<RemoteInboundOption[]> {
-    return this.http.request<RemoteInboundOption[]>({
+    return this.transport.request<RemoteInboundOption[]>({
       method: "POST",
       path: `${this.prefix}/inbounds`,
       body: input,
@@ -117,28 +117,28 @@ export class NodesResource {
   }
 
   probe(id: number): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/probe/${id}`,
     });
   }
 
   restartXray(id: number): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/restartXray/${id}`,
     });
   }
 
   restartPanel(id: number): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/restartPanel/${id}`,
     });
   }
 
   updatePanel(input: NodeUpdatePanelInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/updatePanel`,
       body: input,
@@ -146,11 +146,11 @@ export class NodesResource {
   }
 
   getRouting(): Promise<SharedRouting> {
-    return this.http.request<SharedRouting>({ path: `${this.prefix}/routing` });
+    return this.transport.request<SharedRouting>({ path: `${this.prefix}/routing` });
   }
 
   saveRouting(rules: unknown[], nodeIds: number[]): Promise<SharedRouting> {
-    return this.http.request<SharedRouting>({
+    return this.transport.request<SharedRouting>({
       method: "POST",
       path: `${this.prefix}/routing`,
       body: { rules, nodeIds },
@@ -158,7 +158,7 @@ export class NodesResource {
   }
 
   history(id: number, metric: string, bucket: number): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       path: `${this.prefix}/history/${id}/${encodeURIComponent(metric)}/${bucket}`,
     });
   }
@@ -167,7 +167,7 @@ export class NodesResource {
     id: number,
     input?: NodePendingDeletesRequest,
   ): Promise<NodePendingDeletesPage> {
-    return this.http.request<NodePendingDeletesPage>({
+    return this.transport.request<NodePendingDeletesPage>({
       method: "POST",
       path: `${this.prefix}/pendingDeletes/${id}`,
       body: input ?? {},

@@ -1,4 +1,4 @@
-import type { HttpClient } from "../http";
+import type { HttpTransport } from "../core/ports";
 import type { HwidSlotStatus } from "../types/clients";
 import type {
   SubscriptionFetchOptions,
@@ -41,14 +41,14 @@ function normalizePathPrefix(prefix: string): string {
 }
 
 export class SubscriptionsResource {
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly transport: HttpTransport) {}
 
   async fetchStandard(
     subId: string,
     options?: SubscriptionFetchOptions,
   ): Promise<SubscriptionResponse<string>> {
     const prefix = normalizePathPrefix(options?.subPath ?? "/sub/");
-    const res = await this.http.requestRaw<string>({
+    const res = await this.transport.requestRaw<string>({
       method: "GET",
       baseUrl: options?.baseUrl,
       path: `${prefix}${encodeURIComponent(subId)}`,
@@ -71,7 +71,7 @@ export class SubscriptionsResource {
     options?: SubscriptionFetchOptions,
   ): Promise<SubscriptionResponse<T>> {
     const prefix = normalizePathPrefix(options?.jsonPath ?? "/json/");
-    const res = await this.http.requestRaw<T>({
+    const res = await this.transport.requestRaw<T>({
       method: "GET",
       baseUrl: options?.baseUrl,
       path: `${prefix}${encodeURIComponent(subId)}`,
@@ -93,7 +93,7 @@ export class SubscriptionsResource {
     options?: SubscriptionFetchOptions,
   ): Promise<SubscriptionResponse<string>> {
     const prefix = normalizePathPrefix(options?.clashPath ?? "/clash/");
-    const res = await this.http.requestRaw<string>({
+    const res = await this.transport.requestRaw<string>({
       method: "GET",
       baseUrl: options?.baseUrl,
       path: `${prefix}${encodeURIComponent(subId)}`,
@@ -112,7 +112,7 @@ export class SubscriptionsResource {
 
   getHwidStatus(subId: string, options?: SubscriptionFetchOptions): Promise<HwidSlotStatus> {
     const prefix = normalizePathPrefix(options?.subPath ?? "/sub/");
-    return this.http.request<HwidSlotStatus>({
+    return this.transport.request<HwidSlotStatus>({
       method: "GET",
       baseUrl: options?.baseUrl,
       path: `${prefix}${encodeURIComponent(subId)}/hwid-status`,

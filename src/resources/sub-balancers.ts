@@ -1,4 +1,4 @@
-import type { HttpClient } from "../http";
+import type { HttpTransport } from "../core/ports";
 import type {
   SubBalancer,
   SubBalancerInput,
@@ -30,14 +30,14 @@ function serializeSubBalancerForm(input: SubBalancerInput): Record<string, unkno
 export class SubBalancersResource {
   private readonly prefix = "/panel/api/sub-balancers";
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly transport: HttpTransport) {}
 
   list(): Promise<SubBalancerWithProblems[]> {
-    return this.http.request<SubBalancerWithProblems[]>({ path: this.prefix });
+    return this.transport.request<SubBalancerWithProblems[]>({ path: this.prefix });
   }
 
   create(input: SubBalancerInput): Promise<SubBalancer> {
-    return this.http.request<SubBalancer>({
+    return this.transport.request<SubBalancer>({
       method: "POST",
       path: this.prefix,
       bodyEncoding: "form",
@@ -46,7 +46,7 @@ export class SubBalancersResource {
   }
 
   update(id: number, input: SubBalancerInput): Promise<SubBalancer> {
-    return this.http.request<SubBalancer>({
+    return this.transport.request<SubBalancer>({
       method: "POST",
       path: `${this.prefix}/${id}`,
       bodyEncoding: "form",
@@ -55,7 +55,7 @@ export class SubBalancersResource {
   }
 
   delete(id: number): Promise<SubBalancer> {
-    return this.http.request<SubBalancer>({
+    return this.transport.request<SubBalancer>({
       method: "DELETE",
       path: `${this.prefix}/${id}`,
     });

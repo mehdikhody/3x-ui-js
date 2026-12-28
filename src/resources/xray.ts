@@ -1,4 +1,4 @@
-import type { HttpClient } from "../http";
+import type { HttpTransport } from "../core/ports";
 import type {
   GeoCategoriesParams,
   GeoCategoryPage,
@@ -36,22 +36,22 @@ export class XrayResource {
     parse(input: OutboundSubParseInput): Promise<unknown>;
   };
 
-  constructor(private readonly http: HttpClient) {
+  constructor(private readonly transport: HttpTransport) {
     this.geodata = {
       files: () =>
-        this.http.request<GeoFile[]>({ path: `${this.prefix}/geodata/files` }),
+        this.transport.request<GeoFile[]>({ path: `${this.prefix}/geodata/files` }),
       categories: (params) =>
-        this.http.request<GeoCategoryPage>({
+        this.transport.request<GeoCategoryPage>({
           path: `${this.prefix}/geodata/categories`,
           query: { ...params },
         }),
       entries: (params) =>
-        this.http.request<GeoEntryPage>({
+        this.transport.request<GeoEntryPage>({
           path: `${this.prefix}/geodata/entries`,
           query: { ...params },
         }),
       validate: (tokens, kind) =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/geodata/validate`,
           bodyEncoding: "form",
@@ -64,40 +64,40 @@ export class XrayResource {
 
     this.outboundSubs = {
       list: () =>
-        this.http.request<OutboundSubRecord[]>({ path: `${this.prefix}/outbound-subs` }),
+        this.transport.request<OutboundSubRecord[]>({ path: `${this.prefix}/outbound-subs` }),
       create: (input) =>
-        this.http.request<OutboundSubRecord>({
+        this.transport.request<OutboundSubRecord>({
           method: "POST",
           path: `${this.prefix}/outbound-subs`,
           bodyEncoding: "form",
           body: input,
         }),
       update: (id, input) =>
-        this.http.request<OutboundSubRecord>({
+        this.transport.request<OutboundSubRecord>({
           method: "POST",
           path: `${this.prefix}/outbound-subs/${id}`,
           bodyEncoding: "form",
           body: input,
         }),
       delete: (id) =>
-        this.http.request({
+        this.transport.request({
           method: "DELETE",
           path: `${this.prefix}/outbound-subs/${id}`,
         }),
       refresh: (id) =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/outbound-subs/${id}/refresh`,
         }),
       move: (id, dir) =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/outbound-subs/${id}/move`,
           bodyEncoding: "form",
           body: { dir },
         }),
       parse: (input) =>
-        this.http.request({
+        this.transport.request({
           method: "POST",
           path: `${this.prefix}/outbound-subs/parse`,
           bodyEncoding: "form",
@@ -107,31 +107,31 @@ export class XrayResource {
   }
 
   get(): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/`,
     });
   }
 
   getDefaultJsonConfig(): Promise<unknown> {
-    return this.http.request({ path: `${this.prefix}/getDefaultJsonConfig` });
+    return this.transport.request({ path: `${this.prefix}/getDefaultJsonConfig` });
   }
 
   getOutboundsTraffic(): Promise<OutboundTraffic[]> {
-    return this.http.request<OutboundTraffic[]>({
+    return this.transport.request<OutboundTraffic[]>({
       path: `${this.prefix}/getOutboundsTraffic`,
     });
   }
 
   getResult(): Promise<unknown> {
-    return this.http.request({ path: `${this.prefix}/getXrayResult` });
+    return this.transport.request({ path: `${this.prefix}/getXrayResult` });
   }
 
   update(
     xraySetting: string | Record<string, unknown>,
     outboundTestUrl?: string,
   ): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/update`,
       bodyEncoding: "form",
@@ -144,7 +144,7 @@ export class XrayResource {
   }
 
   resetOutboundsTraffic(tag: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/resetOutboundsTraffic`,
       bodyEncoding: "form",
@@ -156,7 +156,7 @@ export class XrayResource {
     link: string,
     includeProxy?: boolean,
   ): Promise<Record<string, unknown>> {
-    return this.http.request<Record<string, unknown>>({
+    return this.transport.request<Record<string, unknown>>({
       method: "POST",
       path: `${this.prefix}/parseOutboundLink`,
       bodyEncoding: "form",
@@ -168,7 +168,7 @@ export class XrayResource {
     outbound: string | Record<string, unknown>,
     options?: { allOutbounds?: string | unknown[]; mode?: string },
   ): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/testOutbound`,
       bodyEncoding: "form",
@@ -189,7 +189,7 @@ export class XrayResource {
     outbounds: string | unknown[],
     options?: { allOutbounds?: string | unknown[]; mode?: string },
   ): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/testOutbounds`,
       bodyEncoding: "form",
@@ -207,7 +207,7 @@ export class XrayResource {
   }
 
   balancerStatus(tags: string | string[]): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/balancerStatus`,
       bodyEncoding: "form",
@@ -216,7 +216,7 @@ export class XrayResource {
   }
 
   balancerOverride(tag: string, target?: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/balancerOverride`,
       bodyEncoding: "form",
@@ -225,13 +225,13 @@ export class XrayResource {
   }
 
   getMasterRouting(): Promise<MasterRouting[]> {
-    return this.http.request<MasterRouting[]>({
+    return this.transport.request<MasterRouting[]>({
       path: `${this.prefix}/masterRouting`,
     });
   }
 
   setMasterRouting(masterGuid: string, rules: unknown[]): Promise<MasterRoutingAck> {
-    return this.http.request<MasterRoutingAck>({
+    return this.transport.request<MasterRoutingAck>({
       method: "POST",
       path: `${this.prefix}/masterRouting`,
       body: { masterGuid, rules },
@@ -239,7 +239,7 @@ export class XrayResource {
   }
 
   removeMasterRouting(masterGuid: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/masterRouting/remove`,
       bodyEncoding: "form",
@@ -248,7 +248,7 @@ export class XrayResource {
   }
 
   routeTest(params: Record<string, string | number | boolean>): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/routeTest`,
       bodyEncoding: "form",
@@ -257,7 +257,7 @@ export class XrayResource {
   }
 
   warp(action: string, input?: WarpActionInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/warp/${encodeURIComponent(action)}`,
       bodyEncoding: "form",
@@ -266,7 +266,7 @@ export class XrayResource {
   }
 
   nord(action: string, input?: NordActionInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/nord/${encodeURIComponent(action)}`,
       bodyEncoding: "form",
@@ -275,7 +275,7 @@ export class XrayResource {
   }
 
   pia(action: string, input?: PiaActionInput): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/pia/${encodeURIComponent(action)}`,
       bodyEncoding: "form",
@@ -284,7 +284,7 @@ export class XrayResource {
   }
 
   openvpnPreflight(input: OpenVPNPreflightInput): Promise<OpenVPNPreflightReport> {
-    return this.http.request<OpenVPNPreflightReport>({
+    return this.transport.request<OpenVPNPreflightReport>({
       method: "POST",
       path: `${this.prefix}/openvpnPreflight`,
       body: input,
@@ -292,7 +292,7 @@ export class XrayResource {
   }
 
   reconnectOpenVPN(tag: string): Promise<unknown> {
-    return this.http.request({
+    return this.transport.request({
       method: "POST",
       path: `${this.prefix}/reconnectOpenVPN`,
       bodyEncoding: "form",
@@ -301,6 +301,6 @@ export class XrayResource {
   }
 
   openvpnStatus(): Promise<unknown> {
-    return this.http.request({ path: `${this.prefix}/openvpnStatus` });
+    return this.transport.request({ path: `${this.prefix}/openvpnStatus` });
   }
 }
