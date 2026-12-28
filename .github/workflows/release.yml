@@ -1,0 +1,236 @@
+name: Release & Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: Semver bump type ("current" publishes package.json version as-is)
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - prerelease
+          - prepatch
+          - preminor
+          - premajor
+          - current
+      preid:
+        description: Prerelease identifier (used when release_type starts with "pre")
+        type: string
+        required: false
+        default: alpha
+      custom_version:
+        description: Explicit semver override (e.g. 3.0.0 or 3.0.0-beta.1)
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        description: Verify and run npm publish --dry-run without committing, tagging, or releasing
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      dry_run: ${{ steps.version.outputs.dry_run }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify before release
+        run: |
+          npm run check:api
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Compute and apply target version
+        id: version
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          PREID: ${{ inputs.preid }}
+          CUSTOM_VERSION: ${{ inputs.custom_version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CUSTOM_VERSION" ]; then
+            if ! [[ "$CUSTOM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Invalid custom_version '$CUSTOM_VERSION'. Expected semver like 3.0.0 or 3.0.0-beta.1."
+              exit 1
+            fi
+            npm version "$CUSTOM_VERSION" --no-git-tag-version --allow-same-version
+          elif [ "$RELEASE_TYPE" = "current" ]; then
+            echo "Keeping current package.json version."
+          elif [[ "$RELEASE_TYPE" == pre* ]]; then
+            if [ -z "$PREID" ]; then
+              echo "::error::preid must not be empty when release_type starts with 'pre'."
+              exit 1
+            fi
+            npm version "$RELEASE_TYPE" --preid "$PREID" --no-git-tag-version
+          else
+            npm version "$RELEASE_TYPE" --no-git-tag-version
+          fi
+
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          else
+            IS_PRERELEASE="false"
+          fi
+
+          if [ "$DRY_RUN" != "true" ] && git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists."
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          echo "Target release: $TAG (prerelease=$IS_PRERELEASE, dry_run=$DRY_RUN)"
+
+      - name: Commit version bump, tag, and create GitHub Release
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.version.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if ! git diff --quiet package.json package-lock.json; then
+            git add package.json package-lock.json
+            git commit -m "release: $TAG"
+            git push origin HEAD:main
+          fi
+
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+          # Created with github.token so it does not trigger a duplicate release:published run.
+          RELEASE_ARGS=("$TAG" --title "$TAG" --generate-notes)
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            RELEASE_ARGS+=(--prerelease)
+          fi
+          gh release create "${RELEASE_ARGS[@]}"
+
+  publish:
+    needs: [create-release]
+    if: always() && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && needs.create-release.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || (needs.create-release.outputs.dry_run == 'true' && github.sha || needs.create-release.outputs.tag) }}
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Ensure npm supports OIDC Trusted Publishing (>= 11.5.1)
+        run: |
+          npm install -g npm@latest
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync version for dry run
+        if: github.event_name == 'workflow_dispatch' && needs.create-release.outputs.dry_run == 'true'
+        env:
+          TARGET_VERSION: ${{ needs.create-release.outputs.version }}
+        run: npm version "$TARGET_VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Validate tag and resolve npm dist-tag
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+
+          if [ "$EVENT_NAME" = "release" ]; then
+            EXPECTED="${RELEASE_TAG#v}"
+            if [ "$EXPECTED" != "$PKG_VERSION" ]; then
+              echo "::error::Release tag '$RELEASE_TAG' does not match package.json version '$PKG_VERSION'."
+              exit 1
+            fi
+          fi
+
+          DIST_TAG="latest"
+          if [[ "$PKG_VERSION" == *-* ]]; then
+            PRE="${PKG_VERSION#*-}"
+            FIRST_ID="${PRE%%.*}"
+            if [[ "$FIRST_ID" =~ ^[A-Za-z][A-Za-z0-9-]*$ ]]; then
+              DIST_TAG="$FIRST_ID"
+            else
+              DIST_TAG="next"
+            fi
+          fi
+
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved package version=$PKG_VERSION, dist_tag=$DIST_TAG"
+
+      - name: Verify package
+        run: |
+          npm run check:api
+          npm run typecheck
+          npm run build
+          npm test
+          node -e "import('./dist/index.js').then(m => { if (typeof m.XuiClient !== 'function' || typeof m.FetchTransport !== 'function' || typeof m.OpenApiResource !== 'function') process.exit(1); console.log('ESM OK'); })"
+          node -e "const m = require('./dist/index.cjs'); if (typeof m.XuiClient !== 'function' || typeof m.FetchTransport !== 'function' || typeof m.OpenApiResource !== 'function') process.exit(1); console.log('CJS OK');"
+
+      - name: Publish to npm (dry run)
+        if: github.event_name == 'workflow_dispatch' && needs.create-release.outputs.dry_run == 'true'
+        env:
+          DIST_TAG: ${{ steps.meta.outputs.dist_tag }}
+        run: npm publish --access public --tag "$DIST_TAG" --dry-run
+
+      - name: Publish to npm (OIDC Trusted Publishing)
+        if: github.event_name == 'release' || needs.create-release.outputs.dry_run != 'true'
+        env:
+          DIST_TAG: ${{ steps.meta.outputs.dist_tag }}
+        run: npm publish --provenance --access public --tag "$DIST_TAG"

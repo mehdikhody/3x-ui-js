@@ -55,7 +55,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/mehdikhody/3x-ui-js"
+    "url": "git+https://github.com/mehdikhody/3x-ui-js.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "author": {
     "name": "Mehdi Khodayari",
