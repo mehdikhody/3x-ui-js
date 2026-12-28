@@ -26,15 +26,20 @@
     "README.md"
   ],
   "scripts": {
+    "sync:api": "node scripts/sync-openapi.mjs",
+    "generate:api": "node scripts/sync-openapi.mjs --local",
+    "check:api": "node scripts/sync-openapi.mjs --local --check",
+    "update:api": "npm run sync:api && npm run typecheck && npm run build && npm test",
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+    "prepublishOnly": "npm run check:api && npm run typecheck && npm run build && npm test"
   },
   "dependencies": {},
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "openapi-typescript": "^7.13.0",
     "tsdown": "^0.23.13",
     "typescript": "^5.8.0",
     "vitest": "^5.1.2"

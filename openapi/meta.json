@@ -1,0 +1,11 @@
+{
+  "source": "https://raw.githubusercontent.com/MHSanaei/3x-ui/main/docs/public/openapi.json",
+  "ref": "main",
+  "commitSha": "6eeb1918dc95d7605dcf4aefad95b877bce67f5c",
+  "openapiVersion": "3.0.3",
+  "apiVersion": "3.x",
+  "pathCount": 253,
+  "operationCount": 271,
+  "schemaCount": 140,
+  "syncedAt": "2026-12-28T23:21:30.251Z"
+}
