@@ -152,6 +152,7 @@ jobs:
     needs: [create-release]
     if: always() && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && needs.create-release.result == 'success'))
     runs-on: ubuntu-latest
+    environment: publish
     permissions:
       contents: read
       id-token: write
@@ -233,4 +234,4 @@ jobs:
         if: github.event_name == 'release' || needs.create-release.outputs.dry_run != 'true'
         env:
           DIST_TAG: ${{ steps.meta.outputs.dist_tag }}
-        run: npm publish --provenance --access public --tag "$DIST_TAG"
+        run: npm publish --provenance --access public --tag "$DIST_TAG" --loglevel verbose
