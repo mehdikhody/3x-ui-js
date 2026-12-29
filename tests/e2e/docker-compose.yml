@@ -1,0 +1,18 @@
+name: 3x-ui-js-e2e
+
+services:
+  panel:
+    image: ghcr.io/mhsanaei/3x-ui:v3.13.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:20531:2053"
+    environment:
+      XUI_ENABLE_FAIL2BAN: "false"
+      XUI_INIT_WEB_BASE_PATH: "/e2e/"
+      XUI_PORT: "2053"
+      XRAY_VMESS_AEAD_FORCED: "false"
+    volumes:
+      - panel-data:/etc/x-ui
+
+volumes:
+  panel-data:

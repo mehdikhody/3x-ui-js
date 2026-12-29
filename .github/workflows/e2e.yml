@@ -1,0 +1,31 @@
+name: E2E
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e
+      - name: Panel logs
+        if: failure()
+        run: docker compose -f tests/e2e/docker-compose.yml logs --no-color --tail=200
+      - name: Stop panel
+        if: always()
+        run: docker compose -f tests/e2e/docker-compose.yml down -v

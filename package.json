@@ -34,6 +34,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "npm run build && node tests/e2e/setup.js && vitest run --config vitest.e2e.config.ts",
+    "test:e2e:down": "docker compose -f tests/e2e/docker-compose.yml down -v",
     "prepublishOnly": "npm run check:api && npm run typecheck && npm run build && npm test"
   },
   "dependencies": {},
