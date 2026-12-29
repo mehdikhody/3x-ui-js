@@ -17,6 +17,7 @@ export interface Client {
   expiryTime: number;
   totalGB: number;
   limitIp: number;
+  limitHwid?: number;
   subId: string;
   tgId: number;
   comment: string;
@@ -85,6 +86,27 @@ export interface ClientRecord {
   wireguardDevices: WireguardDevice[];
   createdAt: number;
   updatedAt: number;
+}
+
+export interface ClientExternalLink {
+  id?: number;
+  clientId?: number;
+  link?: string;
+  remark?: string;
+  [key: string]: unknown;
+}
+
+export interface ClientDetail {
+  client: ClientRecord;
+  inboundIds: number[];
+  externalLinks: ClientExternalLink[];
+  usedTraffic: number;
+  tunnelAllowedIPs?: Record<string, string>;
+}
+
+export interface ClientWithAttachments extends ClientRecord {
+  inboundIds: number[];
+  traffic?: ClientTraffic;
 }
 
 export interface ClientSlim {

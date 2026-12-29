@@ -13,9 +13,9 @@ import type {
   BulkDetachResult,
   BulkSetEnableResult,
   ClientCreateInput,
+  ClientDetail,
   ClientListPagedParams,
   ClientPageResponse,
-  ClientRecord,
   ClientRenewalPreview,
   ClientRenewalPreviewRequest,
   ClientSubLinkIdentity,
@@ -23,6 +23,7 @@ import type {
   ClientTrafficUpdateInput,
   ClientUpdateInput,
   ClientUsageHistory,
+  ClientWithAttachments,
   DetachJobStatus,
   ExternalLinkInput,
   HappLinkResult,
@@ -84,8 +85,8 @@ export class ClientsResource {
     };
   }
 
-  list(): Promise<ClientRecord[]> {
-    return this.transport.request<ClientRecord[]>({ path: `${this.prefix}/list` });
+  list(): Promise<ClientWithAttachments[]> {
+    return this.transport.request<ClientWithAttachments[]>({ path: `${this.prefix}/list` });
   }
 
   listPaged(params?: ClientListPagedParams): Promise<ClientPageResponse> {
@@ -103,21 +104,21 @@ export class ClientsResource {
   }
 
   // Uses query parameter so emails containing dots or slashes route safely.
-  get(email: string): Promise<ClientRecord> {
-    return this.transport.request<ClientRecord>({
+  get(email: string): Promise<ClientDetail> {
+    return this.transport.request<ClientDetail>({
       path: `${this.prefix}/get`,
       query: { email },
     });
   }
 
-  getBySubId(subId: string): Promise<ClientRecord[]> {
-    return this.transport.request<ClientRecord[]>({
+  getBySubId(subId: string): Promise<ClientDetail[]> {
+    return this.transport.request<ClientDetail[]>({
       path: `${this.prefix}/get/subId/${encodeURIComponent(subId)}`,
     });
   }
 
-  getByTgId(tgId: number): Promise<ClientRecord[]> {
-    return this.transport.request<ClientRecord[]>({
+  getByTgId(tgId: number): Promise<ClientDetail[]> {
+    return this.transport.request<ClientDetail[]>({
       path: `${this.prefix}/get/tgId/${tgId}`,
     });
   }
